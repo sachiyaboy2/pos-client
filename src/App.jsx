@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import QuantityEditor from "./QuantityEditor";
-import { isMeasured, describeQuantity, lineSubtotal } from "./quantity";
+import { isMeasured, isDecimalUnit, describeQuantity, lineSubtotal } from "./quantity";
+import { CategoriesView, UnitsView } from "./CatalogManagement";
 import PublicSite from "./PublicSite";
 import { RenewalPanel, AdminInbox } from "./SubscriptionFlows";
 import { LabelPrinter, CameraScanner } from "./BarcodeTools";
@@ -59,6 +60,7 @@ import {
   Wifi,
   WifiOff,
   RefreshCw,
+  Ruler,
 } from "lucide-react";
 import { api, money, qty, date, estimate } from "./api";
 import {
@@ -76,6 +78,7 @@ const nav = [
   ["Checkout", ScanBarcode],
   ["Products", Package],
   ["Categories", Layers],
+  ["Units", Ruler],
   ["Stock", Layers],
   ["Sales", ReceiptText],
   ["Refunds", RotateCcw],
@@ -121,6 +124,7 @@ function ValyzaWorkspace() {
 
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
+  const [units, setUnits] = useState({ defaults: [], custom: [] });
   const [sales, setSales] = useState([]);
   const [stock, setStock] = useState([]);
   const [staff, setStaff] = useState([]);
@@ -193,19 +197,22 @@ function ValyzaWorkspace() {
       setPlans(p);
       setAudit(a);
     } else {
-      const [p, c, s, shift] = await Promise.all([
+      const [p, c, uList, s, shift] = await Promise.all([
         api("/products"),
         api("/categories"),
+        api("/units").catch(() => ({ defaults: [], custom: [] })),
         api("/sales"),
         api("/shifts/current").catch(() => null),
       ]);
       setProducts(p);
       setCategories(c);
+      setUnits(uList);
       setSales(s);
       setCurrentShift(shift);
       saveCatalogCache(current.user._id, current.user.shopId, {
         products: p,
         categories: c,
+        units: uList,
         shop: current.shop,
         plan: current.plan,
       });
@@ -448,6 +455,7 @@ function ValyzaWorkspace() {
       setMe(null);
       setProducts([]);
       setCategories([]);
+      setUnits({ defaults: [], custom: [] });
       setSales([]);
       setStock([]);
       setStaff([]);
@@ -514,7 +522,7 @@ function ValyzaWorkspace() {
         return;
       }
       const existing = cartRef.current.find((x) => x._id === p._id);
-      if (isMeasured(p.unit)) {
+      if (isDecimalUnit(p.unit, units.custom)) {
         setQuantityEdit({ product: p, existing: existing?.qtyMilli });
         return;
       }
@@ -594,8 +602,8 @@ function ValyzaWorkspace() {
       setError(`Only ${describeQuantity(live.stockMilli, live.unit)} is available.`);
       return;
     }
-    if (!isMeasured(live.unit) && q % 1000) {
-      setError("Pieces and packs must be whole numbers.");
+    if (!isDecimalUnit(live.unit, units.custom) && q % 1000) {
+      setError(`Quantities for unit "${live.unit}" must be whole numbers.`);
       return;
     }
     setError("");
@@ -1483,33 +1491,16 @@ function ValyzaWorkspace() {
                 </div>
               )}
 
-              {page === "Categories" && (
-                <div className="panel glass-card">
-                  <div className="section-head">
-                    <h2>Product categories</h2>
-                    <button
-                      className="primary"
-                      onClick={() => setModal({ type: "category" })}
-                    >
-                      <Plus size={17} /> Add category
-                    </button>
-                  </div>
-                  {categories.map((c) => (
-                    <div className="list-row" key={c._id}>
-                      <div>
-                        <b>{c.name}</b>
-                        <small>{c.active ? "Active" : "Inactive"}</small>
-                      </div>
-                      <button
-                        className="secondary"
-                        onClick={() => setModal({ type: "category", data: c })}
-                      >
-                        Edit
-                      </button>
-                    </div>
-                  ))}
-                  {!categories.length && <Empty text="Create your first product category." />}
-                </div>
+              {page === "Categories" && owner && (
+                <CategoriesView
+                  categories={categories}
+                  onRefresh={refresh}
+                  onOpenProducts={() => setPage("Products")}
+                />
+              )}
+
+              {page === "Units" && owner && (
+                <UnitsView units={units} onRefresh={refresh} />
               )}
 
               {page === "Stock" && (
@@ -1758,8 +1749,17 @@ function ValyzaWorkspace() {
         <ProductForm
           product={modal.data}
           categories={categories}
+          units={units}
           busy={busy}
           onClose={() => setModal(null)}
+          onManageCategories={() => {
+            setModal(null);
+            setPage("Categories");
+          }}
+          onManageUnits={() => {
+            setModal(null);
+            setPage("Units");
+          }}
           onError={setError}
           onSave={(p) =>
             action(
@@ -1807,6 +1807,7 @@ function ValyzaWorkspace() {
         <QuantityEditor
           product={quantityEdit.product}
           existing={quantityEdit.existing}
+          allowDecimal={isDecimalUnit(quantityEdit.product.unit, units.custom)}
           onClose={() => setQuantityEdit(null)}
           onConfirm={(amount) => {
             const p = quantityEdit.product;

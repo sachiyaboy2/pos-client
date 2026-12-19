@@ -428,6 +428,12 @@ export default function OwnerDashboard({ shop, onNavigate, onReceipt }) {
                 <button className="secondary" onClick={() => onNavigate("Products")}>
                   Products
                 </button>
+                <button className="secondary" onClick={() => onNavigate("Categories")}>
+                  Categories
+                </button>
+                <button className="secondary" onClick={() => onNavigate("Units")}>
+                  Units
+                </button>
                 <button className="secondary" onClick={() => onNavigate("Purchases")}>
                   Purchases
                 </button>

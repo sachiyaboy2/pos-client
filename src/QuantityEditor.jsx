@@ -10,6 +10,7 @@ import {
 export default function QuantityEditor({
   product,
   existing,
+  allowDecimal = false,
   onConfirm,
   onClose,
 }) {
@@ -33,7 +34,7 @@ export default function QuantityEditor({
   let amount = 0,
     message = "";
   try {
-    amount = quantityFromInput(raw, unit, p.unit);
+    amount = quantityFromInput(raw, unit, p.unit, allowDecimal);
     if (amount > p.stockMilli)
       message = `Only ${describeQuantity(p.stockMilli, p.unit)} is available.`;
   } catch (e) {

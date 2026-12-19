@@ -1,5 +1,15 @@
 export const isMeasured = (unit) => ["kg", "g", "litre"].includes(unit);
-export function quantityFromInput(raw, inputUnit, productUnit) {
+
+export function isDecimalUnit(unit, customUnits = []) {
+  if (isMeasured(unit)) return true;
+  if (["piece", "pack"].includes(unit)) return false;
+  const found = (customUnits || []).find(
+    (u) => String(u.symbol).toLowerCase() === String(unit).toLowerCase(),
+  );
+  return Boolean(found?.allowDecimal);
+}
+
+export function quantityFromInput(raw, inputUnit, productUnit, allowDecimal = false) {
   const text = String(raw).trim();
   if (!/^\d+(?:\.\d{1,3})?$/.test(text))
     throw Error("Enter a positive number with at most 3 decimal places.");
@@ -12,7 +22,9 @@ export function quantityFromInput(raw, inputUnit, productUnit) {
     piece: { piece: 1000n },
     pack: { pack: 1000n },
   };
-  const factor = ratios[productUnit]?.[inputUnit];
+  const factor =
+    ratios[productUnit]?.[inputUnit] ??
+    (inputUnit === productUnit ? 1000n : null);
   if (!factor) throw Error("Choose a compatible quantity unit.");
   const scaled = thousandths * factor;
   if (scaled % 1000n)
@@ -26,14 +38,16 @@ export function quantityFromInput(raw, inputUnit, productUnit) {
     throw Error(
       "Enter a quantity greater than zero and within the allowed limit.",
     );
-  if (!isMeasured(productUnit) && amount % 1000)
-    throw Error("Pieces and packs must be whole numbers.");
+  if (!isMeasured(productUnit) && !allowDecimal && amount % 1000)
+    throw Error(`Quantities for "${productUnit}" must be whole numbers.`);
   return amount;
 }
+
 export function describeQuantity(amount, unit) {
   if (unit === "kg" && amount < 1000) return `${amount} g`;
   if (unit === "litre" && amount < 1000) return `${amount} ml`;
   return `${Number((amount / 1000).toFixed(3))} ${unit}`;
 }
+
 export const lineSubtotal = (priceMinor, qtyMilli) =>
   Number((BigInt(priceMinor) * BigInt(qtyMilli) + 500n) / 1000n);

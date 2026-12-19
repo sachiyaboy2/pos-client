@@ -112,6 +112,9 @@ export function ImageField({ value, onChange, onError }) {
 export function ProductForm({
   product,
   categories,
+  units,
+  onManageCategories,
+  onManageUnits,
   onSave,
   onClose,
   onError,
@@ -135,6 +138,23 @@ export function ProductForm({
     },
   );
   const set = (k, v) => setP((p) => ({ ...p, [k]: v }));
+  const selectableCategories = (categories || []).filter(
+    (c) => c.active || (product && String(c._id) === String(product.categoryId)),
+  );
+  const defaultUnits = (units?.defaults || [
+    { symbol: "piece", name: "Piece", allowDecimal: false, legacy: false },
+    { symbol: "kg", name: "Kilogram (kg)", allowDecimal: true, legacy: false },
+    { symbol: "litre", name: "Litre (L)", allowDecimal: true, legacy: false },
+    { symbol: "pack", name: "Pack", allowDecimal: false, legacy: false },
+  ]).filter((u) => !u.legacy || (product && product.unit === u.symbol));
+  const customUnits = (units?.custom || []).filter(
+    (u) => u.active || (product && product.unit === u.symbol),
+  );
+  const selectedUnitMeta =
+    [...defaultUnits, ...customUnits].find((u) => u.symbol === p.unit) || null;
+  const allowDecimalStock = Boolean(
+    selectedUnitMeta?.allowDecimal || ["kg", "g", "litre"].includes(p.unit),
+  );
   return (
     <Modal title={product ? "Edit product" : "Add a product"} onClose={onClose}>
       <form
@@ -172,13 +192,28 @@ export function ProductForm({
               onChange={(e) => set("categoryId", e.target.value || null)}
             >
               <option value="">Uncategorized</option>
-              {categories.map((c) => (
+              {selectableCategories.map((c) => (
                 <option key={c._id} value={c._id}>
                   {c.name}
-                  {!c.active ? " (inactive)" : ""}
+                  {!c.active ? " (inactive · preserved)" : ""}
                 </option>
               ))}
             </select>
+            {!selectableCategories.length && (
+              <small style={{ marginTop: 4 }}>
+                No active categories yet.{" "}
+                {onManageCategories && (
+                  <button
+                    type="button"
+                    className="text-button"
+                    style={{ padding: 0, fontSize: 12 }}
+                    onClick={onManageCategories}
+                  >
+                    Manage categories
+                  </button>
+                )}
+              </small>
+            )}
           </Field>
           <Field label="Unit">
             <select
@@ -186,16 +221,41 @@ export function ProductForm({
               disabled={!!product}
               onChange={(e) => set("unit", e.target.value)}
             >
-              {[
-                "piece",
-                "kg",
-                "litre",
-                "pack",
-                ...(p.unit === "g" ? ["g"] : []),
-              ].map((u) => (
-                <option key={u}>{u}</option>
-              ))}
+              <optgroup label="Default System Units">
+                {defaultUnits.map((u) => (
+                  <option key={u.symbol} value={u.symbol}>
+                    {u.name} ({u.symbol})
+                  </option>
+                ))}
+              </optgroup>
+              {customUnits.length > 0 && (
+                <optgroup label="Custom Shop Units">
+                  {customUnits.map((u) => (
+                    <option key={u._id || u.symbol} value={u.symbol}>
+                      {u.name} ({u.symbol}){!u.active ? " · inactive" : ""}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              {product &&
+                !defaultUnits.some((u) => u.symbol === p.unit) &&
+                !customUnits.some((u) => u.symbol === p.unit) && (
+                  <option value={p.unit}>{p.unit} (preserved)</option>
+                )}
             </select>
+            {!product && onManageUnits && (
+              <small style={{ marginTop: 4 }}>
+                Need dozen, carton, or roll?{" "}
+                <button
+                  type="button"
+                  className="text-button"
+                  style={{ padding: 0, fontSize: 12 }}
+                  onClick={onManageUnits}
+                >
+                  Manage units
+                </button>
+              </small>
+            )}
           </Field>
           {[
             [`Selling price per 1 ${p.unit} (LKR)`, "priceMinor", 100],
@@ -211,7 +271,13 @@ export function ProductForm({
               label={label}
               type="number"
               min="0"
-              step={scale === 1000 ? "0.001" : "0.01"}
+              step={
+                scale === 1000
+                  ? allowDecimalStock
+                    ? "0.001"
+                    : "1"
+                  : "0.01"
+              }
               required
               value={p[k] / scale}
               onChange={(e) =>
