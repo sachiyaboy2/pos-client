@@ -1,7 +1,8 @@
 import React, { useState, useRef, useLayoutEffect, useEffect } from "react";
 import { describeQuantity } from "./quantity";
-import { X, Upload, Package, ScanBarcode } from "lucide-react";
+import { X, Upload, Package, ScanBarcode, Camera } from "lucide-react";
 import { api, money, qty, date } from "./api";
+import { CameraScanner } from "./BarcodeTools";
 export function Picture({ image, className = "" }) {
   return (
     <img
@@ -141,6 +142,7 @@ export function ProductForm({
   );
   const set = (k, v) => setP((p) => ({ ...p, [k]: v }));
   const [scanning, setScanning] = useState(false);
+  const [cameraScanning, setCameraScanning] = useState(false);
   const [barcodeError, setBarcodeError] = useState("");
   const scanInput = useRef(null);
   const barcodeField = useRef(null);
@@ -162,6 +164,7 @@ export function ProductForm({
     if (duplicateBarcode(code)) {
       setBarcodeError("This barcode is already assigned to another product.");
       setScanning(false);
+      setCameraScanning(false);
       if (scanTimer.current) clearTimeout(scanTimer.current);
       if (scanInput.current) scanInput.current.value = "";
       requestAnimationFrame(() => barcodeField.current?.focus());
@@ -170,6 +173,7 @@ export function ProductForm({
     set("barcode", code);
     setBarcodeError("");
     setScanning(false);
+    setCameraScanning(false);
     if (scanTimer.current) clearTimeout(scanTimer.current);
     if (scanInput.current) scanInput.current.value = "";
     requestAnimationFrame(() => barcodeField.current?.focus());
@@ -285,6 +289,18 @@ export function ProductForm({
               </div>
             )}
             {barcodeError && <small role="alert" style={{ color: "#b42318", marginTop: 4 }}>{barcodeError}</small>}
+            <button
+              type="button"
+              className="text-button"
+              onClick={() => {
+                setBarcodeError("");
+                setScanning(false);
+                setCameraScanning(true);
+              }}
+              style={{ padding: "4px 0", fontSize: 12 }}
+            >
+              <Camera size={14} /> Use camera instead
+            </button>
           </Field>
           <Field
             label="SKU (leave blank to auto-generate)"
@@ -426,6 +442,12 @@ export function ProductForm({
           {busy ? "Saving…" : "Save product"}
         </button>
       </form>
+      {cameraScanning && (
+        <CameraScanner
+          onDetected={acceptBarcode}
+          onClose={() => setCameraScanning(false)}
+        />
+      )}
     </Modal>
   );
 }
