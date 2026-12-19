@@ -1750,6 +1750,7 @@ function ValyzaWorkspace() {
           product={modal.data}
           categories={categories}
           units={units}
+          existingProducts={products}
           busy={busy}
           onClose={() => setModal(null)}
           onManageCategories={() => {
@@ -1761,6 +1762,7 @@ function ValyzaWorkspace() {
             setPage("Units");
           }}
           onError={setError}
+          onNotice={setNotice}
           onSave={(p) =>
             action(
               () =>

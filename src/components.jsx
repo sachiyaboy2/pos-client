@@ -1,6 +1,6 @@
-import React, { useState, useRef, useLayoutEffect } from "react";
+import React, { useState, useRef, useLayoutEffect, useEffect } from "react";
 import { describeQuantity } from "./quantity";
-import { X, Upload, Package } from "lucide-react";
+import { X, Upload, Package, ScanBarcode } from "lucide-react";
 import { api, money, qty, date } from "./api";
 export function Picture({ image, className = "" }) {
   return (
@@ -118,6 +118,8 @@ export function ProductForm({
   onSave,
   onClose,
   onError,
+  onNotice,
+  existingProducts = [],
   busy,
 }) {
   const [p, setP] = useState(
@@ -138,6 +140,45 @@ export function ProductForm({
     },
   );
   const set = (k, v) => setP((p) => ({ ...p, [k]: v }));
+  const [scanning, setScanning] = useState(false);
+  const [barcodeError, setBarcodeError] = useState("");
+  const scanInput = useRef(null);
+  const barcodeField = useRef(null);
+  const scanTimer = useRef(null);
+  const duplicateBarcode = (raw) => {
+    const code = String(raw || "").trim().toLocaleLowerCase();
+    if (!code) return null;
+    return existingProducts.find((item) =>
+      String(item._id) !== String(product?._id || "") &&
+      String(item.barcode || "").trim().toLocaleLowerCase() === code,
+    ) || null;
+  };
+  const acceptBarcode = (raw) => {
+    const code = String(raw || "").replace(/[\r\n\t]/g, "").trim();
+    if (!code) {
+      setBarcodeError("No barcode was received. Try scanning again.");
+      return false;
+    }
+    if (duplicateBarcode(code)) {
+      setBarcodeError("This barcode is already assigned to another product.");
+      setScanning(false);
+      if (scanTimer.current) clearTimeout(scanTimer.current);
+      if (scanInput.current) scanInput.current.value = "";
+      requestAnimationFrame(() => barcodeField.current?.focus());
+      return false;
+    }
+    set("barcode", code);
+    setBarcodeError("");
+    setScanning(false);
+    if (scanTimer.current) clearTimeout(scanTimer.current);
+    if (scanInput.current) scanInput.current.value = "";
+    requestAnimationFrame(() => barcodeField.current?.focus());
+    onNotice?.("Barcode scanned and validated.");
+    return true;
+  };
+  useEffect(() => () => {
+    if (scanTimer.current) clearTimeout(scanTimer.current);
+  }, []);
   const selectableCategories = (categories || []).filter(
     (c) => c.active || (product && String(c._id) === String(product.categoryId)),
   );
@@ -160,6 +201,11 @@ export function ProductForm({
       <form
         onSubmit={(e) => {
           e.preventDefault();
+          if (duplicateBarcode(p.barcode)) {
+            setBarcodeError("This barcode is already assigned to another product.");
+            return;
+          }
+          if (barcodeError) setBarcodeError("");
           onSave(p);
         }}
       >
@@ -170,11 +216,76 @@ export function ProductForm({
             value={p.name}
             onChange={(e) => set("name", e.target.value)}
           />
-          <Field
-            label="Barcode"
-            value={p.barcode || ""}
-            onChange={(e) => set("barcode", e.target.value)}
-          />
+          <Field label="Barcode">
+            <div className="row" style={{ gap: 8, alignItems: "stretch" }}>
+              <input
+                ref={barcodeField}
+                aria-label="Barcode"
+                value={p.barcode || ""}
+                onChange={(e) => {
+                  set("barcode", e.target.value);
+                  setBarcodeError(duplicateBarcode(e.target.value) ? "This barcode is already assigned to another product." : "");
+                }}
+              />
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => {
+                  setBarcodeError("");
+                  setScanning(true);
+                  requestAnimationFrame(() => scanInput.current?.focus());
+                }}
+                aria-pressed={scanning}
+                style={{ whiteSpace: "nowrap", flexShrink: 0 }}
+              >
+                <ScanBarcode size={15} /> Scan Barcode
+              </button>
+            </div>
+            {scanning && (
+              <div className="alert warning" role="status" style={{ marginTop: 8 }}>
+                <span>Ready to scan barcode…</span>
+                <input
+                  ref={scanInput}
+                  aria-label="Barcode scanner input"
+                  autoComplete="off"
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    if (scanTimer.current) clearTimeout(scanTimer.current);
+                    if (value) scanTimer.current = setTimeout(() => acceptBarcode(value), 180);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") {
+                      e.preventDefault();
+                      if (scanTimer.current) clearTimeout(scanTimer.current);
+                      setScanning(false);
+                      setBarcodeError("");
+                      if (scanInput.current) scanInput.current.value = "";
+                      requestAnimationFrame(() => barcodeField.current?.focus());
+                    } else if (e.key === "Enter" || e.key === "Tab") {
+                      e.preventDefault();
+                      if (scanTimer.current) clearTimeout(scanTimer.current);
+                      acceptBarcode(e.currentTarget.value);
+                    }
+                  }}
+                  style={{ position: "fixed", left: -10000, top: 0, width: 1, height: 1, opacity: 0 }}
+                />
+                <button
+                  type="button"
+                  className="text-button"
+                  onClick={() => {
+                    if (scanTimer.current) clearTimeout(scanTimer.current);
+                    setScanning(false);
+                    setBarcodeError("");
+                    if (scanInput.current) scanInput.current.value = "";
+                    requestAnimationFrame(() => barcodeField.current?.focus());
+                  }}
+                >
+                  Cancel
+                </button>
+              </div>
+            )}
+            {barcodeError && <small role="alert" style={{ color: "#b42318", marginTop: 4 }}>{barcodeError}</small>}
+          </Field>
           <Field
             label="SKU (leave blank to auto-generate)"
             value={p.sku || ""}
