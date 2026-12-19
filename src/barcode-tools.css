@@ -1,0 +1,275 @@
+.label-print-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: #edf2ee;
+  overflow: auto;
+  padding: 24px;
+  color: #244b38;
+}
+.vz-label-controls {
+  max-width: 1100px;
+  margin: 0 auto 24px;
+  background: #fff;
+  border: 1px solid #dce7df;
+  border-radius: 14px;
+  padding: 24px;
+}
+.vz-label-controls .section-head p {
+  font-size: 14px;
+  margin-top: 6px;
+}
+.vz-label-settings {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 14px;
+  align-items: start;
+}
+.vz-label-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  grid-column: 1/-1;
+  margin-bottom: 10px;
+}
+.vz-label-checkbox input {
+  width: 18px;
+  height: 18px;
+}
+.vz-print-help {
+  font-size: 14px !important;
+  line-height: 1.6;
+  margin: 12px 0 18px !important;
+  color: #577463 !important;
+}
+.vz-label-picker {
+  max-height: 280px;
+  overflow: auto;
+  margin: 10px 0;
+}
+.vz-label-picker td:last-child {
+  width: 100px;
+}
+.vz-label-picker input {
+  width: 80px;
+}
+.vz-label-picker td {
+  white-space: normal;
+}
+.vz-label-toolbar {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 20px;
+}
+.vz-label-toolbar b {
+  margin-right: auto;
+  font-size: 14px;
+}
+.vz-label-controls .alert {
+  margin-top: 14px;
+}
+.vz-label-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  align-items: center;
+  overflow: auto;
+  padding-bottom: 24px;
+}
+.vz-label-page {
+  background: #fff;
+  display: grid;
+  gap: 3mm;
+  align-content: start;
+  justify-content: start;
+  box-shadow: 0 5px 22px #173f2520;
+  flex-shrink: 0;
+}
+.vz-label-a4 .vz-label-page {
+  width: 210mm;
+  min-height: 297mm;
+  padding: 7mm;
+}
+.vz-label-roll .vz-label-page {
+  padding: 0;
+  gap: 0;
+}
+.vz-print-label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2mm;
+  overflow: hidden;
+  background: #fff;
+  outline: 1px dashed #cdd8d0;
+  color: #000 !important;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  break-inside: avoid;
+}
+.vz-label-name {
+  font:
+    600 10px/1.2 Arial,
+    sans-serif;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  width: 100%;
+  text-align: center;
+  margin-bottom: 1mm;
+}
+.vz-label-price {
+  font:
+    600 10px/1.2 Arial,
+    sans-serif;
+  margin-bottom: 1mm;
+  color: #000;
+}
+.vz-print-label svg {
+  display: block;
+  flex-shrink: 0;
+  max-width: none;
+  background: #fff;
+}
+.vz-label-code {
+  font: 9px/1.2 monospace;
+  white-space: nowrap;
+  max-width: 100%;
+  margin-top: 1mm;
+  color: #000;
+}
+.vz-label-error {
+  font: 12px Arial;
+  color: #a63434;
+  padding: 8px;
+}
+.vz-label-empty {
+  padding: 30px;
+  color: #6a7e70;
+}
+.vz-camera-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 110;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #10291d99;
+  backdrop-filter: blur(3px);
+  padding: 24px;
+}
+.vz-camera-modal {
+  background: #fff;
+  border-radius: 15px;
+  padding: 24px;
+  max-width: 600px;
+  width: 100%;
+  max-height: 95vh;
+  overflow: auto;
+}
+.vz-camera-modal h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.vz-camera-video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4/3;
+  background: #11291d;
+  object-fit: cover;
+  border-radius: 10px;
+  margin: 16px 0;
+}
+.vz-camera-modal > p[role="status"] {
+  font-size: 16px;
+  color: #365d44;
+}
+.vz-camera-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+}
+.vz-camera-modal .alert {
+  margin-top: 14px;
+}
+@media (max-width: 700px) {
+  .label-print-overlay {
+    padding: 12px;
+  }
+  .vz-label-controls {
+    padding: 16px;
+  }
+  .vz-label-settings {
+    grid-template-columns: 1fr 1fr;
+  }
+  .vz-label-settings > .field:first-child {
+    grid-column: 1/-1;
+  }
+  .vz-label-preview {
+    align-items: flex-start;
+  }
+  .vz-label-toolbar {
+    align-items: stretch;
+  }
+  .vz-label-toolbar b {
+    width: 100%;
+  }
+  .vz-camera-backdrop {
+    padding: 12px;
+  }
+  .vz-camera-modal {
+    padding: 18px;
+  }
+}
+@media print {
+  body:has(.label-print-overlay) > *:not(.label-print-overlay) {
+    display: none !important;
+  }
+  body:has(.label-print-overlay) {
+    margin: 0 !important;
+    background: #fff !important;
+  }
+  .label-print-overlay {
+    position: static !important;
+    inset: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
+    padding: 0 !important;
+  }
+  .label-print-overlay .vz-label-controls {
+    display: none !important;
+  }
+  .label-print-overlay .vz-label-preview {
+    display: block !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    gap: 0 !important;
+  }
+  .label-print-overlay .vz-label-page {
+    page: valyzaLabels;
+    box-shadow: none !important;
+    break-after: page;
+    break-inside: avoid;
+  }
+  .label-print-overlay .vz-label-page:last-child {
+    break-after: auto;
+  }
+  .label-print-overlay .vz-label-a4 .vz-label-page {
+    width: auto !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+  }
+  .label-print-overlay .vz-print-label {
+    outline: 0 !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .vz-camera-backdrop {
+    display: none !important;
+  }
+}

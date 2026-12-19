@@ -1,0 +1,389 @@
+import React, { useState, useRef, useLayoutEffect } from "react";
+import { describeQuantity } from "./quantity";
+import { X, Upload, Package } from "lucide-react";
+import { api, money, qty, date } from "./api";
+export function Picture({ image, className = "" }) {
+  return (
+    <img
+      className={className}
+      src={image?.url || "/product-placeholder.svg"}
+      alt=""
+      referrerPolicy="no-referrer"
+      onError={(e) => {
+        e.currentTarget.onerror = null;
+        e.currentTarget.src = "/product-placeholder.svg";
+      }}
+    />
+  );
+}
+export function Field({ label, children, ...props }) {
+  return (
+    <label className="field">
+      <span>{label}</span>
+      {children || <input {...props} />}
+    </label>
+  );
+}
+export function Modal({ title, onClose, children }) {
+  return (
+    <div className="modal-backdrop">
+      <section
+        className="modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+      >
+        <div className="section-head">
+          <h2>{title}</h2>
+          <button
+            className="icon-button"
+            onClick={onClose}
+            aria-label="Close dialog"
+          >
+            <X size={20} />
+          </button>
+        </div>
+        {children}
+      </section>
+    </div>
+  );
+}
+export function ImageField({ value, onChange, onError }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="image-field">
+      <Picture image={value} />
+      <div className="grow">
+        <Field label="Direct HTTPS image URL">
+          <input
+            type="url"
+            value={value?.url || ""}
+            placeholder="https://example.com/product.jpg"
+            onChange={(e) =>
+              onChange({
+                source: e.target.value ? "url" : "default",
+                url: e.target.value,
+                path: "",
+              })
+            }
+          />
+        </Field>
+        <div className="row">
+          <label className="button secondary">
+            <Upload size={16} />
+            {busy ? "Uploading…" : "Upload image"}
+            <input
+              hidden
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              disabled={busy}
+              onChange={async (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                setBusy(true);
+                try {
+                  const body = new FormData();
+                  body.append("image", file);
+                  onChange(await api("/images", { method: "POST", body }));
+                } catch (err) {
+                  onError(err.message);
+                } finally {
+                  setBusy(false);
+                  e.target.value = "";
+                }
+              }}
+            />
+          </label>
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => onChange({ source: "default", url: "", path: "" })}
+          >
+            Use default
+          </button>
+        </div>
+        <small>
+          JPG, PNG or WebP · up to 2 MB. External links may stop working.
+        </small>
+      </div>
+    </div>
+  );
+}
+export function ProductForm({
+  product,
+  categories,
+  onSave,
+  onClose,
+  onError,
+  busy,
+}) {
+  const [p, setP] = useState(
+    product || {
+      name: "",
+      barcode: "",
+      sku: "",
+      brand: "",
+      unit: "piece",
+      categoryId: null,
+      priceMinor: 0,
+      costMinor: 0,
+      taxBps: 0,
+      stockMilli: 0,
+      minStockMilli: 5000,
+      image: { source: "default", url: "", path: "" },
+      active: true,
+    },
+  );
+  const set = (k, v) => setP((p) => ({ ...p, [k]: v }));
+  return (
+    <Modal title={product ? "Edit product" : "Add a product"} onClose={onClose}>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          onSave(p);
+        }}
+      >
+        <div className="form-grid">
+          <Field
+            label="Product name"
+            required
+            value={p.name}
+            onChange={(e) => set("name", e.target.value)}
+          />
+          <Field
+            label="Barcode"
+            value={p.barcode || ""}
+            onChange={(e) => set("barcode", e.target.value)}
+          />
+          <Field
+            label="SKU (leave blank to auto-generate)"
+            value={p.sku || ""}
+            placeholder="SHOP-CAT-ITEM-0001"
+            onChange={(e) => set("sku", e.target.value.toUpperCase())}
+          />
+          <Field
+            label="Brand"
+            value={p.brand || ""}
+            onChange={(e) => set("brand", e.target.value)}
+          />
+          <Field label="Category">
+            <select
+              value={p.categoryId || ""}
+              onChange={(e) => set("categoryId", e.target.value || null)}
+            >
+              <option value="">Uncategorized</option>
+              {categories.map((c) => (
+                <option key={c._id} value={c._id}>
+                  {c.name}
+                  {!c.active ? " (inactive)" : ""}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Unit">
+            <select
+              value={p.unit}
+              disabled={!!product}
+              onChange={(e) => set("unit", e.target.value)}
+            >
+              {[
+                "piece",
+                "kg",
+                "litre",
+                "pack",
+                ...(p.unit === "g" ? ["g"] : []),
+              ].map((u) => (
+                <option key={u}>{u}</option>
+              ))}
+            </select>
+          </Field>
+          {[
+            [`Selling price per 1 ${p.unit} (LKR)`, "priceMinor", 100],
+            [`Purchase cost per 1 ${p.unit} (LKR)`, "costMinor", 100],
+            ["Tax (%)", "taxBps", 100],
+            [`Low-stock threshold (${p.unit})`, "minStockMilli", 1000],
+            ...(!product
+              ? [[`Opening stock (${p.unit})`, "stockMilli", 1000]]
+              : []),
+          ].map(([label, k, scale]) => (
+            <Field
+              key={k}
+              label={label}
+              type="number"
+              min="0"
+              step={scale === 1000 ? "0.001" : "0.01"}
+              required
+              value={p[k] / scale}
+              onChange={(e) =>
+                set(k, Math.round(Number(e.target.value) * scale))
+              }
+            />
+          ))}
+          <Field label="Status">
+            <select
+              value={String(p.active)}
+              onChange={(e) => set("active", e.target.value === "true")}
+            >
+              <option value="true">Active</option>
+              <option value="false">Archived</option>
+            </select>
+          </Field>
+        </div>
+        <p className="quantity-help">
+          For weighed products choose kg and enter the price for one kilogram.
+          Cashiers can enter grams at checkout. Units are locked after creation
+          to protect stock history. A barcode is optional.
+        </p>
+        {p.unit === "g" && (
+          <div className="alert warning">
+            Legacy gram-priced item: all rates and stock here are per gram. To
+            switch to kg, reconcile stock and create a separate kg product.
+          </div>
+        )}
+        <ImageField
+          value={p.image}
+          onChange={(v) => set("image", v)}
+          onError={onError}
+        />
+        <button disabled={busy} className="primary wide">
+          {busy ? "Saving…" : "Save product"}
+        </button>
+      </form>
+    </Modal>
+  );
+}
+export function Receipt({ sale, onClose }) {
+  const s = sale.shopSnapshot;
+  const [paper, setPaper] = useState(s.receiptWidth || 80);
+  const [fit, setFit] = useState(false);
+  const [height, setHeight] = useState(200);
+  const receiptRef = useRef(null);
+  useLayoutEffect(() => {
+    const el = receiptRef.current;
+    if (!el) return;
+    const measure = () =>
+      setHeight(Math.ceil((el.scrollHeight * 25.4) / 96) + 3);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [paper, sale]);
+  return (
+    <div className="receipt-overlay">
+      {fit && (
+        <style>{`@media print { @page { size: ${paper}mm ${Math.max(50, height)}mm; margin: 0; } }`}</style>
+      )}
+      <div className="receipt-actions">
+        <label>
+          Paper width{" "}
+          <select
+            value={paper}
+            onChange={(e) => setPaper(Number(e.target.value))}
+          >
+            <option value="80">80 mm</option>
+            <option value="58">58 mm</option>
+          </select>
+        </label>
+        <label className="receipt-fit">
+          <input
+            type="checkbox"
+            checked={fit}
+            onChange={(e) => setFit(e.target.checked)}
+          />{" "}
+          Fit PDF page height to bill
+        </label>
+        <button className="primary" onClick={() => window.print()}>
+          Print / Save PDF
+        </button>
+        <button className="secondary" onClick={onClose}>
+          Close
+        </button>
+      </div>
+      <p className="receipt-instructions">
+        Choose the same paper width in the printer driver. Print at 100% and
+        turn off browser headers/footers. Bill height follows the items;
+        physical roll feed/cutting depends on your driver.
+      </p>
+      <article
+        ref={receiptRef}
+        className="receipt"
+        style={{ width: `${paper}mm`, padding: "4mm" }}
+      >
+        <header>
+          {s.image?.url && <Picture image={s.image} />}
+          <h2>{s.name}</h2>
+          <p>{s.address}</p>
+          <p>{s.phone}</p>
+        </header>
+        <hr />
+        <p>{sale.invoice}{sale.source === "offline-sync" ? " · Offline sync" : ""}</p>
+        <p>{date(sale.createdAt)}</p>
+        <p>Cashier: {sale.cashierName}</p>
+        {sale.refundStatus && sale.refundStatus !== "none" && (
+          <p>
+            Status:{" "}
+            {sale.refundStatus === "full"
+              ? "FULLY REFUNDED"
+              : `PARTIALLY REFUNDED (${money(sale.refundedMinor)})`}
+          </p>
+        )}
+        <hr />
+        {sale.lines.map((l) => (
+          <div key={l.productId} className="receipt-line">
+            <b>{l.name}</b>
+            <div>
+              <span>
+                {describeQuantity(l.qtyMilli, l.unit)} × {money(l.priceMinor)} /{" "}
+                {l.unit}
+              </span>
+              <span>{money(l.totalMinor)}</span>
+            </div>
+            {l.discountMinor > 0 && (
+              <small>Discount: {money(l.discountMinor)}</small>
+            )}
+            {l.taxMinor > 0 && (
+              <small>
+                Tax {l.taxBps / 100}%: {money(l.taxMinor)}
+              </small>
+            )}
+          </div>
+        ))}
+        <hr />
+        {[
+          ["Subtotal", sale.subtotalMinor],
+          ["Discount", -sale.discountMinor],
+          ["Tax", sale.taxMinor],
+          ["TOTAL", sale.totalMinor],
+          ["Received", sale.receivedMinor],
+          ["Change", sale.changeMinor],
+        ].map(([l, v]) => (
+          <div
+            className={"receipt-total " + (l === "TOTAL" ? "grand" : "")}
+            key={l}
+          >
+            <span>{l}</span>
+            <b>{money(v)}</b>
+          </div>
+        ))}
+        <p>
+          Payment:{" "}
+          {sale.paymentMethod === "card" ? "External card terminal" : "Cash"}
+        </p>
+        <hr />
+        <footer>
+          <p>{s.footer}</p>
+          <p>Powered by VALYZA POS</p>
+          <small>Every Sale, Simplified. · VEXA Studio</small>
+        </footer>
+      </article>
+    </div>
+  );
+}
+export function Empty({ text }) {
+  return (
+    <div className="empty">
+      <Package size={32} />
+      <p>{text}</p>
+    </div>
+  );
+}
